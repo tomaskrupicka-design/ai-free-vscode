@@ -21,8 +21,8 @@ export default async function handler(req, res) {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim() : ''
   const key = norm(username)
   const password = typeof req.body?.password === 'string' ? req.body.password : ''
-  if (!validName(username)) return res.status(400).json({ error: 'Jméno musí mít 3–20 znaků (písmena, čísla nebo _).' })
-  if (!['admin-list','admin-create','admin-disable'].includes(action) && (password.length < 10 || password.length > 128)) return res.status(400).json({ error: 'Heslo musí mít 10–128 znaků.' })
+  if (action !== 'admin-list' && !validName(username)) return res.status(400).json({ error: 'Jméno musí mít 3–20 znaků (písmena, čísla nebo _).' })
+  if (['setup-admin','register','login'].includes(action) && (password.length < 10 || password.length > 128)) return res.status(400).json({ error: 'Heslo musí mít 10–128 znaků.' })
 
   try {
     const firebase = app(), auth = getAuth(firebase), db = getFirestore(firebase)
