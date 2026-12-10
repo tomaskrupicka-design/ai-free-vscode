@@ -27,7 +27,7 @@ export default async function handler(req, res) {
   try {
     const firebase = app(), auth = getAuth(firebase), db = getFirestore(firebase)
     const users = db.collection('nexterUsers'), profiles = db.collection('nexterProfiles'), credentials = db.collection('nexterCredentials')
-    const userRef = users.doc(key)
+    const userRef = validName(username) ? users.doc(key) : null
     if (action === 'setup-admin') {
       const code = String(req.body?.setupCode || ''), configured = process.env.NEXTER_ADMIN_SETUP_CODE || ''
       const digest = (v) => crypto.createHash('sha256').update(v).digest()
