@@ -37,6 +37,7 @@ export default function App() {
   const [nickname, setNickname] = useState(null)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
+  const [isAdmin, setIsAdmin] = useState(false)
 
   const [room, setRoom] = useState('general')
   const [messages, setMessages] = useState([])
@@ -61,6 +62,8 @@ export default function App() {
     return onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser)
       setNickname(nextUser?.displayName || null)
+      if (nextUser) nextUser.getIdTokenResult().then((result) => setIsAdmin(result.claims.admin === true)).catch(() => setIsAdmin(false))
+      else setIsAdmin(false)
       setAuthReady(true)
     })
   }, [])
@@ -161,34 +164,28 @@ export default function App() {
     })
   }, [user])
 
-  const handleAuthentication = async ({ nickname: requestedNickname, accessCode }) => {
+  const handleAuthentication = async ({ action, username: requestedUsername, password, setupCode }) => {
     setAuthBusy(true)
     setAuthError('')
-
     try {
-      const cleanNickname = requestedNickname.trim().slice(0, 20)
-      const response = await fetch('/api/authorize-guest', {
+      const cleanUsername = requestedUsername.trim()
+      const response = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nickname: cleanNickname, accessCode: accessCode.trim() }),
+        body: JSON.stringify({ action, username: cleanUsername, password, setupCode }),
       })
       const result = await response.json().catch(() => ({}))
-      if (!response.ok || typeof result.token !== 'string') {
-        const error = new Error(result.error || 'Ověření přístupu se nepodařilo.')
-        error.status = response.status
-        throw error
-      }
+      if (!response.ok || typeof result.token !== 'string') throw new Error(result.error || 'Ověření účtu se nepodařilo.')
       const credential = await signInWithCustomToken(auth, result.token)
-      await updateProfile(credential.user, { displayName: cleanNickname })
+      await updateProfile(credential.user, { displayName: cleanUsername })
       await credential.user.reload()
       setUser(auth.currentUser)
-      setNickname(cleanNickname)
+      setNickname(cleanUsername)
+      const tokenResult = await auth.currentUser.getIdTokenResult(true)
+      setIsAdmin(tokenResult.claims.admin === true)
     } catch (error) {
-      console.error('Guest authentication error:', error)
-      const messages = {
-        'auth/network-request-failed': 'Nepodařilo se připojit k síti.',
-      }
-      setAuthError(error.status === 429 ? 'Příliš mnoho pokusů. Zkus to za chvíli.' : messages[error.code] || error.message || 'Přihlášení se nepodařilo. Zkontroluj přístupový kód.')
+      console.error('NEXTER authentication error:', error)
+      setAuthError(error.code === 'auth/network-request-failed' ? 'Nepodařilo se připojit k síti.' : error.message || 'Přihlášení se nepodařilo.')
     } finally {
       setAuthBusy(false)
     }
@@ -209,6 +206,7 @@ export default function App() {
       await signOut(auth)
       setUser(null)
       setNickname(null)
+      setIsAdmin(false)
       setMessages([])
     } catch (error) {
       console.error('Sign out error:', error)
@@ -298,6 +296,7 @@ export default function App() {
           onRoomChange={setRoom}
           nickname={nickname}
           onSignOut={handleSignOut}
+          isAdmin={isAdmin}
         />
       )}
 
